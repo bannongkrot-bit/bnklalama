@@ -228,30 +228,27 @@ export default function App() {
     const nowText = new Date().toLocaleString('th-TH');
 
     let ok = false;
-    let statusText = 'บันทึกประวัติแล้ว (ยังไม่ได้ตั้งค่า LINE Webhook)';
+    let statusText = 'บันทึกประวัติแล้ว (ยังไม่ได้ตั้งค่าการเชื่อมต่อ LINE)';
 
-    if (cfg.webhookUrl) {
-      try {
-        const res = await fetch(cfg.webhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            event: eventName,
-            message: messageText,
-            to: cfg.to || undefined,
-            school: SCHOOL_INFO.name,
-            timestamp: nowText,
-          }),
-        });
-        if (res.ok) {
-          ok = true;
-          statusText = 'ส่งเข้า Webhook สำเร็จ';
-        } else {
-          statusText = `ส่งไม่สำเร็จ (HTTP ${res.status})`;
-        }
-      } catch {
-        statusText = 'ไม่สามารถเชื่อมต่อ Webhook ได้ (ตรวจสอบ URL หรือ CORS)';
-      }
+    try {
+      const res = await fetch('/api/line/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: eventName,
+          message: messageText,
+          school: SCHOOL_INFO.name,
+          timestamp: nowText,
+          webhookUrl: cfg.webhookUrl || undefined,
+          token: cfg.token || undefined,
+          to: cfg.to || undefined,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; statusText?: string };
+      ok = Boolean(data?.ok);
+      statusText = data?.statusText || (res.ok ? 'ส่งแจ้งเตือนแล้ว' : `ส่งไม่สำเร็จ (HTTP ${res.status})`);
+    } catch {
+      statusText = 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์แจ้งเตือน LINE ได้ กรุณาลองใหม่อีกครั้ง';
     }
 
     setAppState((prev) => ({
@@ -562,8 +559,10 @@ export default function App() {
     );
   };
 
-  const handleSaveLineConfig = async (cfg: LineConfig) => {
-    if (!isAdmin) return;
+  const handleSaveLineConfig = async (
+    cfg: LineConfig
+  ): Promise<{ ok: boolean; statusText: string }> => {
+    if (!isAdmin) return { ok: false, statusText: 'ไม่มีสิทธิ์แก้ไขการตั้งค่า LINE' };
     setAppState((prev) => ({ ...prev, lineConfig: cfg }));
     const res = await dispatchLineNotification(
       'ทดสอบการเชื่อมต่อ',
@@ -572,6 +571,7 @@ export default function App() {
     );
     playChime(soundEnabled, res.ok ? 780 : 520);
     showToast(res.statusText);
+    return res;
   };
 
   const handleExportJsonBackup = () => {
