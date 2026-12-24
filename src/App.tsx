@@ -1074,6 +1074,44 @@ export default function App() {
                   playChime(soundEnabled, 780);
                   showToast('อัปเดตข้อมูลจาก Google Sheets แล้ว');
                 }}
+                onApplyLoadedUsers={(loaded) => {
+                  skipNextDirtyRef.current = true;
+                  if (currentUser && !loaded.users.some((u) => u.id === currentUser.id)) {
+                    const matchedByName = loaded.users.find(
+                      (u) => u.name.trim() === currentUser.name.trim()
+                    );
+                    if (matchedByName) {
+                      setCurrentUserId(matchedByName.id);
+                    }
+                  }
+                  setAppState((prev) => {
+                    const prevUserById = new Map(prev.users.map((u) => [u.id, u]));
+                    const prevUserByName = new Map(
+                      prev.users.map((u) => [u.name.trim(), u])
+                    );
+                    const mergedUsers = loaded.users.map((u) => ({
+                      ...u,
+                      avatarUrl:
+                        u.avatarUrl ||
+                        prevUserById.get(u.id)?.avatarUrl ||
+                        prevUserByName.get(u.name.trim())?.avatarUrl,
+                    }));
+                    return {
+                      ...prev,
+                      users: mergedUsers,
+                    };
+                  });
+                  setSheetConfig((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          spreadsheetTitle: loaded.spreadsheetTitle,
+                        }
+                      : prev
+                  );
+                  playChime(soundEnabled, 780);
+                  showToast(`ดึงข้อมูลผู้ใช้ ${loaded.users.length} คนจากแท็บ "${loaded.matchedTab}" แล้ว`);
+                }}
                 onNotify={showToast}
               />
             )}

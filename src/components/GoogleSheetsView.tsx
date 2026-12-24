@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   Unlink,
+  Users,
   X,
 } from 'lucide-react';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -30,6 +31,7 @@ import {
   createSchoolSpreadsheet,
   getSpreadsheetMeta,
   loadAllFromSheet,
+  loadUsersFromSheet,
   parseSpreadsheetId,
   SHEET_TABS,
   SheetsApiError,
@@ -53,6 +55,12 @@ interface GoogleSheetsViewProps {
     spreadsheetTitle: string;
     loadedAt: string;
   }) => void;
+  onApplyLoadedUsers: (data: {
+    users: StaffUser[];
+    spreadsheetTitle: string;
+    loadedAt: string;
+    matchedTab: string;
+  }) => void;
   onMarkSynced: (syncedAt: string, title: string, spreadsheetId: string) => void;
   onNotify: (msg: string) => void;
 }
@@ -61,6 +69,7 @@ type ConfirmAction =
   | { type: 'create'; title: string }
   | { type: 'push'; spreadsheetId: string; title: string }
   | { type: 'pull'; spreadsheetId: string; title: string }
+  | { type: 'pullUsers'; spreadsheetId: string; title: string }
   | { type: 'unlink'; spreadsheetId: string; title: string };
 
 export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
@@ -71,6 +80,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
   dirtySinceSync,
   onUpdateSheetConfig,
   onApplyLoadedData,
+  onApplyLoadedUsers,
   onMarkSynced,
   onNotify,
 }) => {
@@ -84,7 +94,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
   const [newSheetTitle, setNewSheetTitle] = useState(`ข้อมูลการลางาน_${SCHOOL_INFO.name}`);
   const [liveMeta, setLiveMeta] = useState<SpreadsheetMeta | null>(null);
   const [loadingMeta, setLoadingMeta] = useState(false);
-  const [busyAction, setBusyAction] = useState<null | 'create' | 'link' | 'push' | 'pull'>(null);
+  const [busyAction, setBusyAction] = useState<null | 'create' | 'link' | 'push' | 'pull' | 'pullUsers'>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [unauthorizedDomain, setUnauthorizedDomain] = useState<string | null>(null);
   const [copiedDomain, setCopiedDomain] = useState(false);
@@ -365,6 +375,43 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
       return;
     }
 
+    if (action.type === 'pullUsers') {
+      setBusyAction('pullUsers');
+      try {
+        const loaded = await loadUsersFromSheet(accessToken, action.spreadsheetId);
+        if (!loaded.matchedTab) {
+          const tabsFound =
+            loaded.availableTabs.length > 0
+              ? ` (แท็บที่พบในไฟล์: ${loaded.availableTabs.join(', ')})`
+              : '';
+          setErrorMsg(
+            `ไม่พบแท็บ "${SHEET_TABS.users}" ในสเปรดชีตนี้${tabsFound} กรุณากด "บันทึกข้อมูลทั้งหมดลงชีต" ก่อน หรือตรวจสอบชื่อแท็บ`
+          );
+          return;
+        }
+        if (loaded.users.length === 0) {
+          setErrorMsg(
+            `พบแท็บ "${loaded.matchedTab}" แต่ยังไม่มีรายชื่อบุคลากร (ตรวจสอบว่ามีหัวตารางแถวที่ 1 และมีข้อมูลรหัสกับชื่อ-นามสกุลตั้งแต่แถวที่ 2)`
+          );
+          return;
+        }
+        onApplyLoadedUsers({
+          users: loaded.users,
+          spreadsheetTitle: loaded.title,
+          loadedAt: loaded.loadedAt,
+          matchedTab: loaded.matchedTab,
+        });
+        setSuccessMsg(
+          `ดึงข้อมูลผู้ใช้จากแท็บ "${loaded.matchedTab}" สำเร็จ จำนวน ${loaded.users.length} คน (รายการใบลาและประวัติ LINE ยังคงเดิม)`
+        );
+      } catch (err) {
+        handleApiError(err);
+      } finally {
+        setBusyAction(null);
+      }
+      return;
+    }
+
     if (action.type === 'pull') {
       setBusyAction('pull');
       try {
@@ -632,6 +679,26 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                   disabled={busyAction !== null}
                   onClick={() =>
                     setConfirmAction({
+                      type: 'pullUsers',
+                      spreadsheetId: sheetConfig.spreadsheetId,
+                      title: liveMeta?.title || sheetConfig.spreadsheetTitle,
+                    })
+                  }
+                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-2xl border border-[#eab8ce] bg-[#fff0f6] text-[#c73e73] hover:bg-[#fde2ed] disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  {busyAction === 'pullUsers' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Users className="w-4 h-4" />
+                  )}
+                  ดึงข้อมูลผู้ใช้จากชีต
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() =>
+                    setConfirmAction({
                       type: 'pull',
                       spreadsheetId: sheetConfig.spreadsheetId,
                       title: liveMeta?.title || sheetConfig.spreadsheetTitle,
@@ -746,6 +813,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
               <h3 className="font-display text-lg font-bold text-[#3b2847]">
                 {confirmAction.type === 'create' && 'ยืนยันการสร้างสเปรดชีตใหม่'}
                 {confirmAction.type === 'push' && 'ยืนยันการบันทึกลง Google Sheets'}
+                {confirmAction.type === 'pullUsers' && 'ยืนยันการดึงข้อมูลผู้ใช้จากชีต'}
                 {confirmAction.type === 'pull' && 'ยืนยันการดึงข้อมูลจากชีต'}
                 {confirmAction.type === 'unlink' && 'ยืนยันการยกเลิกการเชื่อมต่อ'}
               </h3>
@@ -779,6 +847,11 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                     บุคลากร {users.length} คน · รายการใบลา {leaves.length} รายการ · ประวัติ LINE {lineLogs.length} รายการ
                   </p>
                 </>
+              )}
+              {confirmAction.type === 'pullUsers' && (
+                <p>
+                  ระบบจะอ่านเฉพาะข้อมูลรายชื่อผู้ใช้/บุคลากรจากไฟล์ <strong className="text-[#3b2847]">"{confirmAction.title}"</strong> และอัปเดตรายชื่อบุคลากรในแอปนี้ (รายการใบลา ประวัติ LINE รูปประจำตัว และลายเซ็นเดิมจะยังคงอยู่ครบ)
+                </p>
               )}
               {confirmAction.type === 'pull' && (
                 <p>

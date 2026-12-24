@@ -83,6 +83,14 @@ export interface SheetLoadResult {
   loadedAt: string;
 }
 
+export interface SheetUsersLoadResult {
+  title: string;
+  matchedTab: string | null;
+  availableTabs: string[];
+  users: StaffUser[];
+  loadedAt: string;
+}
+
 export function parseSpreadsheetId(rawInput: string): string | null {
   const input = rawInput.trim();
   if (!input) return null;
@@ -413,6 +421,95 @@ function toNum(raw: unknown, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function findUsersTab(sheetTitles: string[]): string | undefined {
+  const exact = sheetTitles.find((t) => t.trim() === SHEET_TABS.users);
+  if (exact) return exact;
+  const aliases = ['รายชื่อบุคลากร', 'ข้อมูลบุคลากร', 'ผู้ใช้', 'ผู้ใช้งาน', 'รายชื่อ', 'users', 'staff'];
+  return sheetTitles.find((t) => {
+    const lower = t.trim().toLowerCase();
+    return aliases.some((a) => lower === a || lower.includes(a));
+  });
+}
+
+function parseUserRows(allRows: string[][]): StaffUser[] {
+  if (allRows.length <= 1) return [];
+  const header = (allRows[0] || []).map((h) => String(h || '').trim().toLowerCase());
+  const findCol = (keywords: string[], fallback: number): number => {
+    const idx = header.findIndex((h) => keywords.some((k) => h === k || h.includes(k)));
+    return idx >= 0 ? idx : fallback;
+  };
+
+  const hasKnownHeader = header.some(
+    (h) => h.includes('รหัส') || h.includes('ชื่อ') || h.includes('บทบาท') || h === 'id' || h === 'name'
+  );
+
+  const idIdx = hasKnownHeader ? findCol(['รหัสผู้ใช้', 'รหัสบุคลากร', 'รหัส', 'id'], 0) : 0;
+  const nameIdx = hasKnownHeader ? findCol(['ชื่อ-นามสกุล', 'ชื่อสกุล', 'ชื่อ', 'name'], 1) : 1;
+  const roleIdx = hasKnownHeader ? findCol(['บทบาท', 'สิทธิ์', 'role'], 2) : 2;
+  const posIdx = hasKnownHeader ? findCol(['ตำแหน่ง', 'position'], 3) : 3;
+  const pinIdx = hasKnownHeader ? findCol(['pin', 'รหัสผ่าน'], 4) : 4;
+  const sickIdx = hasKnownHeader ? findCol(['ลาป่วย', 'sick'], 5) : 5;
+  const personalIdx = hasKnownHeader ? findCol(['ลากิจ', 'personal'], 6) : 6;
+  const maternityIdx = hasKnownHeader ? findCol(['ลาคลอด', 'maternity'], 7) : 7;
+  const ordinationIdx = hasKnownHeader ? findCol(['อุปสมบท', 'ฮัจย์', 'ordination'], 8) : 8;
+  const avatarIdx = hasKnownHeader ? findCol(['รูป', 'avatar', 'ลิงก์รูป'], 9) : 9;
+
+  return allRows
+    .slice(1)
+    .filter((r) => String(r[idIdx] || '').trim() && String(r[nameIdx] || '').trim())
+    .map((r) => ({
+      id: String(r[idIdx]).trim(),
+      name: String(r[nameIdx]).trim(),
+      role: normalizeRole(r[roleIdx]),
+      position: String(r[posIdx] || 'ครูผู้สอน').trim(),
+      pin: normalizePin(r[pinIdx]),
+      quotas: {
+        ลาป่วย: toNum(r[sickIdx], DEFAULT_QUOTAS['ลาป่วย']),
+        ลากิจส่วนตัว: toNum(r[personalIdx], DEFAULT_QUOTAS['ลากิจส่วนตัว']),
+        ลาคลอดบุตร: toNum(r[maternityIdx], DEFAULT_QUOTAS['ลาคลอดบุตร']),
+        'ลาอุปสมบท/ประกอบพิธีฮัจย์': toNum(
+          r[ordinationIdx],
+          DEFAULT_QUOTAS['ลาอุปสมบท/ประกอบพิธีฮัจย์']
+        ),
+      },
+      avatarUrl: r[avatarIdx] ? String(r[avatarIdx]).trim() : undefined,
+    }));
+}
+
+export async function loadUsersFromSheet(
+  accessToken: string,
+  spreadsheetId: string
+): Promise<SheetUsersLoadResult> {
+  const meta = await getSpreadsheetMeta(accessToken, spreadsheetId);
+  const usersTab = findUsersTab(meta.sheetTitles);
+
+  if (!usersTab) {
+    return {
+      title: meta.title,
+      matchedTab: null,
+      availableTabs: meta.sheetTitles,
+      users: [],
+      loadedAt: new Date().toISOString(),
+    };
+  }
+
+  const range = `${escapeRangeSheet(usersTab)}!A:Z`;
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+    spreadsheetId
+  )}/values/${encodeURIComponent(range)}?valueRenderOption=FORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`;
+
+  const data = await sheetsFetch<{ values?: string[][] }>(url, accessToken);
+  const users = parseUserRows(data.values || []);
+
+  return {
+    title: meta.title,
+    matchedTab: usersTab,
+    availableTabs: meta.sheetTitles,
+    users,
+    loadedAt: new Date().toISOString(),
+  };
+}
+
 export async function loadAllFromSheet(
   accessToken: string,
   spreadsheetId: string
@@ -421,7 +518,7 @@ export async function loadAllFromSheet(
   const findActualTab = (target: string) =>
     meta.sheetTitles.find((title) => title.trim() === target);
 
-  const usersTab = findActualTab(SHEET_TABS.users);
+  const usersTab = findUsersTab(meta.sheetTitles);
   const leavesTab = findActualTab(SHEET_TABS.leaves);
   const logsTab = findActualTab(SHEET_TABS.lineLogs);
 
@@ -458,35 +555,22 @@ export async function loadAllFromSheet(
     valueRanges?: { range?: string; values?: string[][] }[];
   }>(url, accessToken);
 
-  const findRows = (tabName: string): string[][] => {
+  const findAllRows = (tabName?: string): string[][] => {
+    if (!tabName) return [];
     const matched = (data.valueRanges || []).find(
-      (vr) => extractSheetTitleFromRange(vr.range) === tabName
+      (vr) => extractSheetTitleFromRange(vr.range) === tabName.trim()
     );
-    const rows = matched?.values || [];
+    return matched?.values || [];
+  };
+
+  const findRows = (tabName?: string): string[][] => {
+    const rows = findAllRows(tabName);
     return rows.length > 1 ? rows.slice(1) : [];
   };
 
-  const users: StaffUser[] = findRows(SHEET_TABS.users)
-    .filter((r) => String(r[0] || '').trim() && String(r[1] || '').trim())
-    .map((r) => ({
-      id: String(r[0]).trim(),
-      name: String(r[1]).trim(),
-      role: normalizeRole(r[2]),
-      position: String(r[3] || 'ครูผู้สอน').trim(),
-      pin: normalizePin(r[4]),
-      quotas: {
-        ลาป่วย: toNum(r[5], DEFAULT_QUOTAS['ลาป่วย']),
-        ลากิจส่วนตัว: toNum(r[6], DEFAULT_QUOTAS['ลากิจส่วนตัว']),
-        ลาคลอดบุตร: toNum(r[7], DEFAULT_QUOTAS['ลาคลอดบุตร']),
-        'ลาอุปสมบท/ประกอบพิธีฮัจย์': toNum(
-          r[8],
-          DEFAULT_QUOTAS['ลาอุปสมบท/ประกอบพิธีฮัจย์']
-        ),
-      },
-      avatarUrl: r[9] ? String(r[9]).trim() : undefined,
-    }));
+  const users: StaffUser[] = parseUserRows(findAllRows(usersTab));
 
-  const leaves: LeaveRecord[] = findRows(SHEET_TABS.leaves)
+  const leaves: LeaveRecord[] = findRows(leavesTab)
     .filter((r) => String(r[0] || '').trim() && (String(r[1] || '').trim() || String(r[2] || '').trim()))
     .map((r) => ({
       id: String(r[0]).trim(),
@@ -514,7 +598,7 @@ export async function loadAllFromSheet(
       hrReviewedAt: r[21] ? String(r[21]).trim() : undefined,
     }));
 
-  const lineLogs: LineLog[] = findRows(SHEET_TABS.lineLogs)
+  const lineLogs: LineLog[] = findRows(logsTab)
     .filter((r) => String(r[0] || '').trim())
     .map((r) => ({
       id: String(r[0]).trim(),
