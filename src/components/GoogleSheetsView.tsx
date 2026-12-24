@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   CloudDownload,
   CloudUpload,
+  Copy,
   ExternalLink,
   FileSpreadsheet,
   Link2,
@@ -15,6 +17,7 @@ import {
   Unlink,
   X,
 } from 'lucide-react';
+import firebaseConfig from '../../firebase-applet-config.json';
 import { LeaveRecord, LineLog, SCHOOL_INFO, StaffUser } from '../types';
 import {
   clearCachedToken,
@@ -83,8 +86,36 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
   const [loadingMeta, setLoadingMeta] = useState(false);
   const [busyAction, setBusyAction] = useState<null | 'create' | 'link' | 'push' | 'pull'>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [unauthorizedDomain, setUnauthorizedDomain] = useState<string | null>(null);
+  const [copiedDomain, setCopiedDomain] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
+
+  const firebaseAuthSettingsUrl = `https://console.firebase.google.com/project/${encodeURIComponent(
+    firebaseConfig.projectId
+  )}/authentication/settings`;
+
+  const handleCopyDomain = async (domain: string) => {
+    try {
+      await navigator.clipboard.writeText(domain);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = domain;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+      } catch {
+        // Ignore clipboard fallback errors
+      }
+      document.body.removeChild(textarea);
+    }
+    setCopiedDomain(true);
+    onNotify(`คัดลอกโดเมน ${domain} แล้ว`);
+    window.setTimeout(() => setCopiedDomain(false), 2000);
+  };
 
   useEffect(() => {
     const unsubscribe = initGoogleAuth(
@@ -199,6 +230,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
   const handleSignIn = async () => {
     setIsSigningIn(true);
     setErrorMsg(null);
+    setUnauthorizedDomain(null);
     setSuccessMsg(null);
     try {
       const res = await googleSignIn();
@@ -216,7 +248,9 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
       } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setErrorMsg('ยกเลิกการเข้าสู่ระบบด้วย Google แล้ว กรุณากดลองใหม่อีกครั้ง');
       } else if (code === 'auth/unauthorized-domain') {
-        setErrorMsg('โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase Auth (Unauthorized domain) กรุณาเพิ่มโดเมนในคอนโซล Firebase');
+        const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+        setUnauthorizedDomain(currentHost);
+        setErrorMsg('โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase Auth กรุณาเพิ่มโดเมนด้านล่างในหน้าตั้งค่า Firebase แล้วลองกดเข้าสู่ระบบใหม่อีกครั้ง');
       } else if (err instanceof Error && err.message) {
         setErrorMsg(err.message);
       } else {
@@ -235,6 +269,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
     setLiveMeta(null);
     setSuccessMsg(null);
     setErrorMsg(null);
+    setUnauthorizedDomain(null);
     onNotify('ออกจากบัญชี Google Sheets แล้ว');
   };
 
@@ -423,9 +458,49 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
 
       {/* Inline Feedback */}
       {errorMsg && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-start gap-2.5">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <div className="flex-1">{errorMsg}</div>
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 space-y-3">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="flex-1">{errorMsg}</div>
+          </div>
+          {unauthorizedDomain && (
+            <div className="pl-6 space-y-2.5 text-xs text-rose-900">
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 font-mono text-[11px] sm:text-xs text-[#3b2847] break-all">
+                  {unauthorizedDomain}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyDomain(unauthorizedDomain)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-800 hover:bg-rose-100 font-medium transition-colors cursor-pointer shrink-0"
+                >
+                  {copiedDomain ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      คัดลอกแล้ว
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      คัดลอกโดเมน
+                    </>
+                  )}
+                </button>
+                <a
+                  href={firebaseAuthSettingsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 text-white hover:bg-rose-700 font-medium transition-colors shrink-0"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  เปิดตั้งค่า Firebase
+                </a>
+              </div>
+              <p className="text-rose-700 leading-relaxed">
+                ไปที่ <strong>Authentication → Settings → Authorized domains → Add domain</strong> แล้ววางโดเมนด้านบน จากนั้นกด <strong>Save</strong> และกลับมาลองกด <strong>Sign in with Google</strong> อีกครั้ง
+              </p>
+            </div>
+          )}
         </div>
       )}
       {successMsg && (
