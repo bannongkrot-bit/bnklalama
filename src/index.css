@@ -1,0 +1,272 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Sarabun", "Noto Sans Thai", sans-serif;
+  --font-sans: "Sarabun", "Noto Sans Thai", sans-serif;
+  --font-official: "Sarabun", "Noto Sans Thai", sans-serif;
+
+  --color-school-canvas: #fff7fa;
+  --color-school-rose: #c73e73;
+  --color-school-rose-hover: #a82f5e;
+  --color-school-rose-soft: #fff0f6;
+  --color-school-plum: #3b2847;
+  --color-school-muted: #766181;
+  --color-school-lavender: #6b5ec2;
+  --color-school-mint: #1d8f6e;
+  --color-school-amber: #c07414;
+  --color-school-border: #f2dae5;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    color: var(--color-school-plum);
+    background-color: var(--color-school-canvas);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #fff7fa;
+    background-image:
+      radial-gradient(rgba(216, 118, 158, 0.14) 1px, transparent 1px),
+      radial-gradient(at 4% 2%, rgba(255, 220, 236, 0.78) 0px, transparent 48%),
+      radial-gradient(at 96% 4%, rgba(232, 224, 255, 0.72) 0px, transparent 46%),
+      radial-gradient(at 88% 96%, rgba(214, 248, 237, 0.68) 0px, transparent 48%),
+      radial-gradient(at 8% 92%, rgba(255, 238, 206, 0.62) 0px, transparent 44%);
+    background-size: 24px 24px, auto, auto, auto, auto;
+    background-attachment: fixed;
+    line-height: 1.6;
+  }
+
+  body.cheerful-mode {
+    background-image:
+      radial-gradient(rgba(224, 96, 152, 0.22) 1.25px, transparent 1.25px),
+      radial-gradient(at 2% 0%, rgba(255, 198, 226, 0.92) 0px, transparent 52%),
+      radial-gradient(at 98% 2%, rgba(218, 206, 255, 0.88) 0px, transparent 48%),
+      radial-gradient(at 52% 100%, rgba(198, 248, 230, 0.8) 0px, transparent 52%),
+      radial-gradient(at 10% 88%, rgba(255, 230, 186, 0.72) 0px, transparent 45%);
+    background-size: 22px 22px, auto, auto, auto, auto;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: 0.002em;
+  }
+
+  .font-official {
+    font-family: var(--font-official);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Soft joyful pastel top accent ribbon */
+.school-ribbon {
+  height: 4px;
+  background: linear-gradient(90deg, #f08cb0 0%, #b09df0 35%, #71d2b6 70%, #f9ca7a 100%);
+}
+
+/* Plush soft pastel elevation for white cards */
+.card-elevated {
+  box-shadow:
+    0 10px 30px -14px rgba(199, 62, 115, 0.16),
+    0 2px 6px rgba(120, 82, 130, 0.04);
+}
+
+/* Official Thai Government Leave Form Print Styles */
+.official-sheet {
+  font-family: "Sarabun", "Noto Sans Thai", sans-serif;
+  color: #111827;
+  background-color: #ffffff;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.official-fill {
+  display: inline-block;
+  border-bottom: 1px dotted #1f2937;
+  padding: 0 6px 1px;
+  text-align: center;
+  min-height: 1.35em;
+  line-height: 1.35;
+}
+
+.official-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border: 1.25px solid #111827;
+  margin-right: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+  color: #111827;
+  background-color: #ffffff;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm 12mm;
+  }
+
+  html,
+  body,
+  #root {
+    background: #ffffff !important;
+    background-image: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-container {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .official-sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Official Google Sign-In Button */
+.gsi-material-button {
+  -moz-user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+  -webkit-appearance: none;
+  background-color: #ffffff;
+  background-image: none;
+  border: 1px solid #747775;
+  border-radius: 20px;
+  box-sizing: border-box;
+  color: #1f1f1f;
+  cursor: pointer;
+  font-family: "Roboto", var(--font-sans);
+  font-size: 14px;
+  height: 40px;
+  letter-spacing: 0.25px;
+  outline: none;
+  overflow: hidden;
+  padding: 0 16px;
+  position: relative;
+  text-align: center;
+  transition: background-color 0.218s, border-color 0.218s, box-shadow 0.218s;
+  vertical-align: middle;
+  white-space: nowrap;
+  width: auto;
+  max-width: 400px;
+  min-width: min-content;
+}
+
+.gsi-material-button .gsi-material-button-icon {
+  height: 20px;
+  margin-right: 12px;
+  min-width: 20px;
+  width: 20px;
+}
+
+.gsi-material-button .gsi-material-button-content-wrapper {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  height: 100%;
+  justify-content: space-between;
+  position: relative;
+  width: 100%;
+}
+
+.gsi-material-button .gsi-material-button-contents {
+  flex-grow: 1;
+  font-family: "Roboto", var(--font-sans);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
+.gsi-material-button .gsi-material-button-state {
+  transition: opacity 0.218s;
+  bottom: 0;
+  left: 0;
+  opacity: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.gsi-material-button:disabled {
+  cursor: default;
+  background-color: #ffffff61;
+  border-color: #1f1f1f1f;
+}
+
+.gsi-material-button:disabled .gsi-material-button-contents,
+.gsi-material-button:disabled .gsi-material-button-icon {
+  opacity: 38%;
+}
+
+.gsi-material-button:not(:disabled):active .gsi-material-button-state,
+.gsi-material-button:not(:disabled):focus .gsi-material-button-state {
+  background-color: #303030;
+  opacity: 12%;
+}
+
+.gsi-material-button:not(:disabled):hover {
+  box-shadow: 0 1px 2px 0 rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+}
+
+.gsi-material-button:not(:disabled):hover .gsi-material-button-state {
+  background-color: #303030;
+  opacity: 8%;
+}

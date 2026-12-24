@@ -1,0 +1,8 @@
+{
+  "name": "Remix ระบบการลางานราชการฯ โรงเรียนบ้านหนองกรด",
+  "description": "ระบบบริหารจัดการการลางานราชการครูและบุคลากรทางการศึกษา โรงเรียนบ้านหนองกรด พร้อมปฏิทินวันลา ลายเซ็นออนไลน์ แดชบอร์ดสรุป แบบฟอร์มใบลา PDF และแจ้งเตือน LINE",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
