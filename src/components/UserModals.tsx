@@ -193,7 +193,7 @@ export const UserFormModal: React.FC<UserModalProps> = ({
                 className="w-full px-3.5 py-2 text-sm rounded-xl border border-[#edd5e0] bg-[#fff9fb] text-[#3b2847] disabled:opacity-65 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#c73e73]"
               >
                 <option value="teacher">ครูผู้สอน</option>
-                <option value="staff">แอดมิน / ธุรการ</option>
+                <option value="staff">แอดมิน (ธุรการโรงเรียน) / หัวหน้าบุคคล</option>
                 <option value="director">ผู้บริหาร / ผู้อำนวยการ</option>
               </select>
             </div>
@@ -235,7 +235,7 @@ export const UserFormModal: React.FC<UserModalProps> = ({
               </div>
               {!isAdminEditor && (
                 <span className="text-[11px] text-[#766181]">
-                  ปรับแก้ได้โดยแอดมิน (ธุรการ) หรือผู้อำนวยการ
+                  ปรับแก้ได้โดยแอดมิน (ธุรการโรงเรียน) หรือผู้อำนวยการ
                 </span>
               )}
             </div>

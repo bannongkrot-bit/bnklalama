@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Lock, ShieldCheck, UserCheck, X } from 'lucide-react';
 import { StaffUser } from '../types';
-import { isAdminRole, roleLabel } from '../utils/dateAndStats';
+import { getUserRoleLabel, isAdminUser } from '../utils/dateAndStats';
 import { SchoolBanner } from './SchoolBanner';
 import { UserAvatar } from './UserAvatar';
 
@@ -90,14 +90,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
               เลือกบัญชีเพื่อเข้าสู่ระบบ
             </h2>
             <p className="text-sm text-[#766181] mt-1">
-              คลิกการ์ดชื่อของคุณแล้วกรอกรหัส PIN 4 หลัก (รหัสเริ่มต้น 1234) · เมนูตรวจสอบคำขอลาแสดงเฉพาะหัวหน้าบริหารงานบุคคล · เมนูพิจารณาอนุมัติ สรุปรายบุคคล แจ้งเตือน LINE และ Google Sheets แสดงเฉพาะผู้บริหาร แอดมิน และหัวหน้าบริหารงานบุคคล (การกดอนุมัติและลงนามผู้อำนวยการสงวนสิทธิ์เฉพาะผู้อำนวยการ)
+              คลิกการ์ดชื่อของคุณแล้วกรอกรหัส PIN 4 หลัก (รหัสเริ่มต้น 1234) · เมนูตรวจสอบคำขอลาแสดงเฉพาะหัวหน้าบริหารงานบุคคล · เมนูพิจารณาอนุมัติ สรุปรายบุคคล แจ้งเตือน LINE Google Sheets สรุป PDF สำรองข้อมูล และนำเข้า แสดงเฉพาะผู้บริหาร แอดมิน (ธุรการโรงเรียน) และหัวหน้าบริหารงานบุคคล (การกดอนุมัติและลงนามผู้อำนวยการสงวนสิทธิ์เฉพาะผู้อำนวยการ)
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {users.map((u) => {
-            const isAdmin = isAdminRole(u.role);
+            const isAdmin = isAdminUser(u);
             return (
               <div
                 key={u.id}
@@ -129,7 +129,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       >
                         {isAdmin && <ShieldCheck className="w-3.5 h-3.5 shrink-0" />}
                         <span>
-                          {roleLabel(u.role)} · รหัส {u.id}
+                          {getUserRoleLabel(u)} · รหัส {u.id}
                         </span>
                       </div>
                     </div>

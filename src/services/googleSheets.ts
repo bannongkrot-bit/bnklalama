@@ -364,6 +364,8 @@ function normalizeRole(raw: unknown, position?: unknown): UserRole {
     s.includes('ธุรการ') ||
     s.includes('บุคคล') ||
     s.includes('หัวหน้าบริหาร') ||
+    pos.includes('ธุรการ') ||
+    pos.includes('แอดมิน') ||
     pos.includes('หัวหน้าบุคคล') ||
     pos.includes('หัวหน้างานบุคคล') ||
     pos.includes('หัวหน้าบริหารงานบุคคล') ||

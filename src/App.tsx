@@ -36,13 +36,13 @@ import {
   formatShortThaiDate,
   getCurrentFiscalYearBE,
   getTodayIsoDate,
-  isAdminRole,
+  getUserRoleLabel,
+  isAdminUser,
   isDirectorRole,
   isHrReviewerUser,
   isPendingLeaveStatus,
   needsHrVerification,
   playChime,
-  roleLabel,
 } from './utils/dateAndStats';
 import {
   generateNextLeaveId,
@@ -116,7 +116,7 @@ export default function App() {
     : null;
   const isDirector = isDirectorRole(currentUser?.role);
   const isHrStaff = isHrReviewerUser(currentUser, appState.users);
-  const isAdmin = isAdminRole(currentUser?.role) || isHrStaff;
+  const isAdmin = isAdminUser(currentUser);
   const visibleTabs = NAV_TABS.filter((tab) => {
     if (tab.hrOnly) return isHrStaff;
     if (tab.adminOnly) return isAdmin;
@@ -738,7 +738,7 @@ export default function App() {
                     <span>·</span>
                     <span className={`inline-flex items-center gap-1 shrink-0 ${isAdmin ? 'text-[#c73e73] font-medium' : ''}`}>
                       {isAdmin && <ShieldCheck className="w-3.5 h-3.5" />}
-                      {roleLabel(currentUser.role)}
+                      {getUserRoleLabel(currentUser)}
                     </span>
                   </div>
                 </div>

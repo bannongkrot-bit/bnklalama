@@ -1,7 +1,7 @@
 import React from 'react';
 import { Edit2, Plus, ShieldCheck, X } from 'lucide-react';
 import { StaffUser } from '../types';
-import { isAdminRole, roleLabel } from '../utils/dateAndStats';
+import { getUserRoleLabel, isAdminUser } from '../utils/dateAndStats';
 import { UserAvatar } from './UserAvatar';
 
 interface ManageStaffModalProps {
@@ -34,7 +34,7 @@ export const ManageStaffModal: React.FC<ManageStaffModalProps> = ({
               จัดการบุคลากรและสิทธิ์ผู้ดูแล
             </h3>
             <p className="text-xs text-[#766181] mt-0.5">
-              เพิ่ม แก้ไขรูปประจำตัว โควตาวันลา และกำหนดบทบาทแอดมิน (ธุรการ) ได้ที่นี่
+              เพิ่ม แก้ไขรูปประจำตัว โควตาวันลา และกำหนดบทบาทแอดมิน (ธุรการโรงเรียน) / หัวหน้าบุคคล ได้ที่นี่
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -59,7 +59,7 @@ export const ManageStaffModal: React.FC<ManageStaffModalProps> = ({
 
         <div className="mt-4 divide-y divide-[#f7e4ed] max-h-[60vh] overflow-y-auto pr-1">
           {users.map((u) => {
-            const isAdmin = isAdminRole(u.role);
+            const isAdmin = isAdminUser(u);
             const isSelf = u.id === currentUserId;
             return (
               <div
@@ -91,7 +91,7 @@ export const ManageStaffModal: React.FC<ManageStaffModalProps> = ({
                         }`}
                       >
                         {isAdmin && <ShieldCheck className="w-3.5 h-3.5" />}
-                        {roleLabel(u.role)}
+                        {getUserRoleLabel(u)}
                       </span>
                       <span>·</span>
                       <span className="tabular-nums">รหัส {u.id}</span>

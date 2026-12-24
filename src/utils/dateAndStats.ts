@@ -37,20 +37,14 @@ export function formatParenCountDaysOrBlank(count: number, days: number): string
 
 export function roleLabel(role: UserRole): string {
   if (role === 'director') return 'ผู้อำนวยการ';
-  if (role === 'staff') return 'หัวหน้าบุคคล / แอดมิน';
+  if (role === 'staff') return 'แอดมิน (ธุรการโรงเรียน)';
   return 'ครูผู้สอน';
 }
 
-export function isAdminRole(role?: UserRole): boolean {
-  return role === 'staff' || role === 'director';
-}
-
-export function isDirectorRole(role?: UserRole): boolean {
-  return role === 'director';
-}
-
-export function isHrStaffRole(role?: UserRole): boolean {
-  return role === 'staff';
+function hasExplicitAdminMarker(user?: Pick<StaffUser, 'role' | 'position' | 'name'> | null): boolean {
+  if (!user) return false;
+  const pos = String(user.position || '').trim();
+  return pos.includes('ธุรการ') || pos.includes('แอดมิน');
 }
 
 function hasExplicitHrMarker(user?: Pick<StaffUser, 'role' | 'position' | 'name'> | null): boolean {
@@ -66,6 +60,41 @@ function hasExplicitHrMarker(user?: Pick<StaffUser, 'role' | 'position' | 'name'
     pos.includes('บุคคล') ||
     name === SCHOOL_INFO.hrReviewerName
   );
+}
+
+export function isAdminRole(role?: UserRole): boolean {
+  return role === 'staff' || role === 'director';
+}
+
+/**
+ * Recognizes Admin accounts: role === 'director' | 'staff', OR anyone whose
+ * position marks them as ธุรการโรงเรียน / แอดมิน / หัวหน้าบุคคล.
+ */
+export function isAdminUser(
+  user?: Pick<StaffUser, 'role' | 'position' | 'name'> | null
+): boolean {
+  if (!user) return false;
+  return isAdminRole(user.role) || hasExplicitAdminMarker(user) || hasExplicitHrMarker(user);
+}
+
+export function getUserRoleLabel(
+  user?: Pick<StaffUser, 'role' | 'position' | 'name'> | null
+): string {
+  if (!user) return 'ครูผู้สอน';
+  if (user.role === 'director') return 'ผู้อำนวยการ';
+  if (hasExplicitHrMarker(user)) return 'หัวหน้าบริหารงานบุคคล';
+  if (hasExplicitAdminMarker(user) || user.role === 'staff') {
+    return 'แอดมิน (ธุรการโรงเรียน)';
+  }
+  return 'ครูผู้สอน';
+}
+
+export function isDirectorRole(role?: UserRole): boolean {
+  return role === 'director';
+}
+
+export function isHrStaffRole(role?: UserRole): boolean {
+  return role === 'staff';
 }
 
 /**
