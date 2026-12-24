@@ -4,6 +4,7 @@ import {
   LeaveType,
   LEAVE_TYPES,
   PUBLIC_HOLIDAYS_BY_DATE,
+  SCHOOL_INFO,
   StaffUser,
   THAI_MONTHS,
   THAI_SHORT_MONTHS,
@@ -36,7 +37,7 @@ export function formatParenCountDaysOrBlank(count: number, days: number): string
 
 export function roleLabel(role: UserRole): string {
   if (role === 'director') return 'ผู้อำนวยการ';
-  if (role === 'staff') return 'แอดมิน (ธุรการ)';
+  if (role === 'staff') return 'หัวหน้าบุคคล / แอดมิน';
   return 'ครูผู้สอน';
 }
 
@@ -50,6 +51,39 @@ export function isDirectorRole(role?: UserRole): boolean {
 
 export function isHrStaffRole(role?: UserRole): boolean {
   return role === 'staff';
+}
+
+function hasExplicitHrMarker(user?: Pick<StaffUser, 'role' | 'position' | 'name'> | null): boolean {
+  if (!user || user.role === 'director') return false;
+  const pos = String(user.position || '').trim();
+  const name = String(user.name || '').trim();
+  return (
+    pos.includes('หัวหน้าบุคคล') ||
+    pos.includes('หัวหน้างานบุคคล') ||
+    pos.includes('หัวหน้าบริหารงานบุคคล') ||
+    pos.includes('บริหารงานบุคคล') ||
+    pos.includes('งานบุคคล') ||
+    pos.includes('บุคคล') ||
+    name === SCHOOL_INFO.hrReviewerName
+  );
+}
+
+/**
+ * Identifies the Head of Personnel Administration (หัวหน้าบุคคล / หัวหน้าบริหารงานบุคคล).
+ * Strictly excludes directors. When at least one non-director user explicitly matches
+ * the HR head position/name, only those matching user(s) receive the HR review tab.
+ * Otherwise falls back to role === 'staff' so the review workflow stays accessible.
+ */
+export function isHrReviewerUser(
+  user?: Pick<StaffUser, 'role' | 'position' | 'name'> | null,
+  allUsers?: Pick<StaffUser, 'role' | 'position' | 'name'>[]
+): boolean {
+  if (!user || user.role === 'director') return false;
+  if (hasExplicitHrMarker(user)) return true;
+  if (Array.isArray(allUsers) && allUsers.some((u) => hasExplicitHrMarker(u))) {
+    return false;
+  }
+  return user.role === 'staff';
 }
 
 export function isActiveLeaveStatus(status: LeaveStatus): boolean {

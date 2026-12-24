@@ -85,12 +85,29 @@ export const LeaveFormView: React.FC<LeaveFormViewProps> = ({
   // Handle date prefill coming from calendar view
   useEffect(() => {
     if (prefillDate) {
+      const fyChanged = getFiscalYearBE(prefillDate) !== getFiscalYearBE(startDate || today);
       setStartDate(prefillDate);
       setEndDate(prefillDate);
       const working = countWorkingDaysBetween(prefillDate, prefillDate);
       setDays(String(working > 0 ? working : 1));
+      if (fyChanged) {
+        const nextFy = getFiscalYearBE(prefillDate);
+        const prev = findPreviousLeaveForUser(leaves, currentUser, undefined, leaveType, nextFy);
+        if (prev) {
+          setLastLeaveType(prev.leaveType);
+          setLastLeaveStartDate(prev.startDate);
+          setLastLeaveEndDate(prev.endDate);
+          setLastLeaveDays(String(prev.days));
+        } else {
+          setLastLeaveType('');
+          setLastLeaveStartDate('');
+          setLastLeaveEndDate('');
+          setLastLeaveDays('');
+        }
+      }
       onClearPrefillDate();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefillDate, onClearPrefillDate]);
 
   const activeFiscalYear = getFiscalYearBE(startDate || today);
@@ -162,12 +179,16 @@ export const LeaveFormView: React.FC<LeaveFormViewProps> = ({
   };
 
   const handleDateChange = (nextStart: string, nextEnd: string) => {
+    const prevFy = getFiscalYearBE(startDate || today);
     const s = nextStart;
     const e = nextEnd < nextStart ? nextStart : nextEnd;
     setStartDate(s);
     setEndDate(e);
     const working = countWorkingDaysBetween(s, e);
     setDays(String(working > 0 ? working : 1));
+    if (s && getFiscalYearBE(s) !== prevFy) {
+      applyAutofillFromHistory(leaveType, s);
+    }
   };
 
   const handleLastDateChange = (nextStart: string, nextEnd: string) => {

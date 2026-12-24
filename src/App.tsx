@@ -38,7 +38,7 @@ import {
   getTodayIsoDate,
   isAdminRole,
   isDirectorRole,
-  isHrStaffRole,
+  isHrReviewerUser,
   isPendingLeaveStatus,
   needsHrVerification,
   playChime,
@@ -114,9 +114,9 @@ export default function App() {
   const currentUser = currentUserId
     ? appState.users.find((u) => u.id === currentUserId) ?? null
     : null;
-  const isAdmin = isAdminRole(currentUser?.role);
   const isDirector = isDirectorRole(currentUser?.role);
-  const isHrStaff = isHrStaffRole(currentUser?.role);
+  const isHrStaff = isHrReviewerUser(currentUser, appState.users);
+  const isAdmin = isAdminRole(currentUser?.role) || isHrStaff;
   const visibleTabs = NAV_TABS.filter((tab) => {
     if (tab.hrOnly) return isHrStaff;
     if (tab.adminOnly) return isAdmin;
@@ -275,10 +275,7 @@ export default function App() {
   const handleLoginSuccess = (user: StaffUser) => {
     playChime(soundEnabled, 660);
     setCurrentUserId(user.id);
-    if (
-      user.role === 'staff' &&
-      (user.position.includes('บุคคล') || user.name === SCHOOL_INFO.hrReviewerName)
-    ) {
+    if (isHrReviewerUser(user, appState.users)) {
       setActiveTab('hrReviewTab');
     } else if (user.role === 'director') {
       setActiveTab('approvalTab');
@@ -967,6 +964,7 @@ export default function App() {
                 onSaveHrSig={handleSaveHrReviewerSig}
                 onVerifyLeave={handleVerifyLeave}
                 onOpenLeavePdf={(leave) => setPrintModal({ mode: 'single', record: leave })}
+                onGoToApproval={() => setActiveTab('approvalTab')}
               />
             )}
 

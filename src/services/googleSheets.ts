@@ -354,15 +354,20 @@ export async function syncAllToSheet(
   };
 }
 
-function normalizeRole(raw: unknown): UserRole {
+function normalizeRole(raw: unknown, position?: unknown): UserRole {
   const s = String(raw || '').trim();
+  const pos = String(position || '').trim();
   if (s === 'director' || s.includes('ผู้อำนวยการ')) return 'director';
   if (
     s === 'staff' ||
     s.includes('แอดมิน') ||
     s.includes('ธุรการ') ||
     s.includes('บุคคล') ||
-    s.includes('หัวหน้าบริหาร')
+    s.includes('หัวหน้าบริหาร') ||
+    pos.includes('หัวหน้าบุคคล') ||
+    pos.includes('หัวหน้างานบุคคล') ||
+    pos.includes('หัวหน้าบริหารงานบุคคล') ||
+    pos.includes('บริหารงานบุคคล')
   ) {
     return 'staff';
   }
@@ -457,23 +462,26 @@ function parseUserRows(allRows: string[][]): StaffUser[] {
   return allRows
     .slice(1)
     .filter((r) => String(r[idIdx] || '').trim() && String(r[nameIdx] || '').trim())
-    .map((r) => ({
-      id: String(r[idIdx]).trim(),
-      name: String(r[nameIdx]).trim(),
-      role: normalizeRole(r[roleIdx]),
-      position: String(r[posIdx] || 'ครูผู้สอน').trim(),
-      pin: normalizePin(r[pinIdx]),
-      quotas: {
-        ลาป่วย: toNum(r[sickIdx], DEFAULT_QUOTAS['ลาป่วย']),
-        ลากิจส่วนตัว: toNum(r[personalIdx], DEFAULT_QUOTAS['ลากิจส่วนตัว']),
-        ลาคลอดบุตร: toNum(r[maternityIdx], DEFAULT_QUOTAS['ลาคลอดบุตร']),
-        'ลาอุปสมบท/ประกอบพิธีฮัจย์': toNum(
-          r[ordinationIdx],
-          DEFAULT_QUOTAS['ลาอุปสมบท/ประกอบพิธีฮัจย์']
-        ),
-      },
-      avatarUrl: r[avatarIdx] ? String(r[avatarIdx]).trim() : undefined,
-    }));
+    .map((r) => {
+      const position = String(r[posIdx] || 'ครูผู้สอน').trim();
+      return {
+        id: String(r[idIdx]).trim(),
+        name: String(r[nameIdx]).trim(),
+        role: normalizeRole(r[roleIdx], position),
+        position,
+        pin: normalizePin(r[pinIdx]),
+        quotas: {
+          ลาป่วย: toNum(r[sickIdx], DEFAULT_QUOTAS['ลาป่วย']),
+          ลากิจส่วนตัว: toNum(r[personalIdx], DEFAULT_QUOTAS['ลากิจส่วนตัว']),
+          ลาคลอดบุตร: toNum(r[maternityIdx], DEFAULT_QUOTAS['ลาคลอดบุตร']),
+          'ลาอุปสมบท/ประกอบพิธีฮัจย์': toNum(
+            r[ordinationIdx],
+            DEFAULT_QUOTAS['ลาอุปสมบท/ประกอบพิธีฮัจย์']
+          ),
+        },
+        avatarUrl: r[avatarIdx] ? String(r[avatarIdx]).trim() : undefined,
+      };
+    });
 }
 
 export async function loadUsersFromSheet(

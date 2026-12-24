@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
   Clock,
@@ -7,10 +8,11 @@ import {
   Printer,
   RotateCcw,
   Search,
+  X,
   XCircle,
 } from 'lucide-react';
 import { LeaveRecord, LeaveStatus, SCHOOL_INFO, SignatureStore, StaffUser } from '../types';
-import { formatNumberClean, formatShortThaiDate } from '../utils/dateAndStats';
+import { formatNumberClean, formatShortThaiDate, needsHrVerification } from '../utils/dateAndStats';
 import { SignaturePad } from './SignaturePad';
 import { UserAvatar } from './UserAvatar';
 
@@ -47,6 +49,26 @@ export const ApprovalView: React.FC<ApprovalViewProps> = ({
   const [filterStartDate, setFilterStartDate] = useState('');
   const [filterEndDate, setFilterEndDate] = useState('');
   const [comments, setComments] = useState<Record<string, string>>({});
+  const [unverifiedConfirm, setUnverifiedConfirm] = useState<{
+    leave: LeaveRecord;
+    targetStatus: LeaveStatus;
+  } | null>(null);
+
+  const commitDecision = (leaveId: string, nextStatus: LeaveStatus) => {
+    const draft = (comments[leaveId] ?? '').trim();
+    onChangeStatus(
+      leaveId,
+      nextStatus,
+      approverSig || savedApproverSig,
+      draft || undefined
+    );
+    setApproverSig('');
+    setComments((prev) => {
+      const next = { ...prev };
+      delete next[leaveId];
+      return next;
+    });
+  };
 
   const filteredLeaves = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -417,26 +439,50 @@ export const ApprovalView: React.FC<ApprovalViewProps> = ({
                     )}
                   </td>
                   <td className="py-3.5 pl-3 whitespace-nowrap">
-                    <div className="mb-2">{renderStatus(leave.status)}</div>
+                    <div className="mb-2 space-y-1">
+                      {renderStatus(leave.status)}
+                      {leave.status !== 'ส่งกลับแก้ไข' && (
+                        <div className="flex items-center gap-1.5 text-[11px] text-[#8a7c9c]">
+                          <span
+                            className={
+                              leave.hrReviewedAt
+                                ? 'text-[#1d8f6e] font-medium'
+                                : 'text-[#b45309] font-medium'
+                            }
+                          >
+                            1. {leave.hrReviewedAt ? 'บุคคลตรวจแล้ว' : 'รอบุคคลตรวจ'}
+                          </span>
+                          <span>→</span>
+                          <span
+                            className={
+                              leave.status === 'อนุมัติแล้ว'
+                                ? 'text-[#1d8f6e] font-medium'
+                                : leave.status === 'ไม่อนุมัติ'
+                                ? 'text-rose-700 font-medium'
+                                : 'text-[#6b5ec2] font-medium'
+                            }
+                          >
+                            2.{' '}
+                            {leave.status === 'อนุมัติแล้ว'
+                              ? 'ผอ. อนุมัติ'
+                              : leave.status === 'ไม่อนุมัติ'
+                              ? 'ผอ. ไม่อนุมัติ'
+                              : 'รอ ผอ. อนุมัติ'}
+                          </span>
+                        </div>
+                      )}
+                    </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {canApprove && (
                         <>
                           <button
                             type="button"
                             onClick={() => {
-                              const draft = (comments[leave.id] ?? '').trim();
-                              onChangeStatus(
-                                leave.id,
-                                'อนุมัติแล้ว',
-                                approverSig || savedApproverSig,
-                                draft || undefined
-                              );
-                              setApproverSig('');
-                              setComments((prev) => {
-                                const next = { ...prev };
-                                delete next[leave.id];
-                                return next;
-                              });
+                              if (needsHrVerification(leave)) {
+                                setUnverifiedConfirm({ leave, targetStatus: 'อนุมัติแล้ว' });
+                                return;
+                              }
+                              commitDecision(leave.id, 'อนุมัติแล้ว');
                             }}
                             className="px-2.5 py-1 text-xs font-medium rounded-lg bg-[#1d8f6e] text-white hover:bg-[#15755a] transition-colors cursor-pointer"
                           >
@@ -444,21 +490,7 @@ export const ApprovalView: React.FC<ApprovalViewProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              const draft = (comments[leave.id] ?? '').trim();
-                              onChangeStatus(
-                                leave.id,
-                                'ไม่อนุมัติ',
-                                approverSig || savedApproverSig,
-                                draft || undefined
-                              );
-                              setApproverSig('');
-                              setComments((prev) => {
-                                const next = { ...prev };
-                                delete next[leave.id];
-                                return next;
-                              });
-                            }}
+                            onClick={() => commitDecision(leave.id, 'ไม่อนุมัติ')}
                             className="px-2.5 py-1 text-xs font-medium rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition-colors cursor-pointer"
                           >
                             ไม่อนุมัติ
@@ -479,6 +511,58 @@ export const ApprovalView: React.FC<ApprovalViewProps> = ({
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {unverifiedConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#251933]/45 backdrop-blur-[2px]"
+          onClick={() => setUnverifiedConfirm(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#f2dae5] bg-white card-elevated p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-5 h-5 text-[#b45309] shrink-0 mt-0.5" />
+                <h3 className="font-display text-base font-bold text-[#3b2847]">
+                  คำขอนี้ยังไม่ผ่านการตรวจจาก{SCHOOL_INFO.hrReviewerTitle}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUnverifiedConfirm(null)}
+                className="p-1 rounded-lg text-[#766181] hover:bg-[#fdebf3] cursor-pointer"
+                aria-label="ปิด"
+              >
+                <X className="w-4.5 h-4.5" />
+              </button>
+            </div>
+            <p className="text-sm text-[#766181] leading-relaxed">
+              ใบลา <strong className="text-[#3b2847]">#{unverifiedConfirm.leave.id}</strong> ({unverifiedConfirm.leave.userName}) ยังไม่มีลายเซ็นผู้ตรวจสอบจาก{SCHOOL_INFO.hrReviewerTitle} ต้องการดำเนินการอนุมัติข้ามขั้นตอนทันทีหรือไม่?
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setUnverifiedConfirm(null)}
+                className="px-4 py-2 text-sm font-medium rounded-xl border border-[#edd5e0] bg-white text-[#3b2847] hover:bg-[#fff3f8] cursor-pointer"
+              >
+                รอตรวจสอบก่อน
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = unverifiedConfirm;
+                  setUnverifiedConfirm(null);
+                  commitDecision(target.leave.id, target.targetStatus);
+                }}
+                className="px-4 py-2 text-sm font-medium rounded-xl bg-[#1d8f6e] text-white hover:bg-[#15755a] cursor-pointer"
+              >
+                ยืนยันอนุมัติทันที
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>

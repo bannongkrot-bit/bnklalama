@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
@@ -21,6 +22,7 @@ import {
   countWorkingDaysBetween,
   findPreviousLeaveForUser,
   formatCountAndDays,
+  formatFiscalYearRangeThai,
   formatNumberClean,
   formatShortThaiDate,
   getFiscalYearBE,
@@ -51,6 +53,7 @@ interface HrReviewViewProps {
     saveAsDefault?: boolean
   ) => void;
   onOpenLeavePdf: (leave: LeaveRecord) => void;
+  onGoToApproval?: () => void;
 }
 
 export const HrReviewView: React.FC<HrReviewViewProps> = ({
@@ -61,6 +64,7 @@ export const HrReviewView: React.FC<HrReviewViewProps> = ({
   onSaveHrSig,
   onVerifyLeave,
   onOpenLeavePdf,
+  onGoToApproval,
 }) => {
   const [hrSig, setHrSig] = useState('');
   const [filterMode, setFilterMode] = useState<HrFilterKey>('needsReview');
@@ -75,6 +79,10 @@ export const HrReviewView: React.FC<HrReviewViewProps> = ({
   const [modalComment, setModalComment] = useState('');
   const [saveModalSigAsDefault, setSaveModalSigAsDefault] = useState(true);
   const [modalSigError, setModalSigError] = useState('');
+  const [lastForwardedInfo, setLastForwardedInfo] = useState<{
+    id: string;
+    userName: string;
+  } | null>(null);
 
   const counts = useMemo(() => {
     return {
@@ -156,6 +164,7 @@ export const HrReviewView: React.FC<HrReviewViewProps> = ({
     }
     const cleanNote = modalComment.trim() || 'ตรวจสอบสถิติการลาแล้ว ถูกต้อง';
     onVerifyLeave(signingLeave.id, 'verified', modalSig, cleanNote, saveModalSigAsDefault);
+    setLastForwardedInfo({ id: signingLeave.id, userName: signingLeave.userName });
     setHrSig('');
     setModalSig('');
     setModalComment('');
@@ -240,13 +249,54 @@ export const HrReviewView: React.FC<HrReviewViewProps> = ({
 
   return (
     <section className="rounded-2xl border border-[#f2dae5] bg-white card-elevated p-6 sm:p-7 space-y-6">
-      <div>
-        <h2 className="font-display text-xl font-bold text-[#3b2847]">
-          ตรวจสอบคำขอลา ({SCHOOL_INFO.hrReviewerTitle})
-        </h2>
-        <p className="text-sm text-[#766181] mt-0.5">
-          ตรวจสอบความถูกต้องของข้อมูล วันลาทับซ้อน และสิทธิ์คงเหลือตามปีงบประมาณ ก่อนลงนามผู้ตรวจสอบเพื่อส่งต่อผู้อำนวยการพิจารณาอนุมัติ
-        </p>
+      <div className="space-y-3">
+        <div>
+          <h2 className="font-display text-xl font-bold text-[#3b2847]">
+            ตรวจสอบคำขอลา ({SCHOOL_INFO.hrReviewerTitle})
+          </h2>
+          <p className="text-sm text-[#766181] mt-0.5">
+            ตรวจสอบความถูกต้องของข้อมูล วันลาทับซ้อน และสิทธิ์คงเหลือตามปีงบประมาณ ก่อนลงนามผู้ตรวจสอบเพื่อส่งต่อผู้อำนวยการพิจารณาอนุมัติ
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-[#f2dae5] bg-[#fff9fb] px-4 py-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[#766181]">
+          <span className="font-medium text-[#3b2847]">1. บุคลากรยื่นใบลา</span>
+          <ArrowRight className="w-3.5 h-3.5 text-[#c9b9d9]" />
+          <span className="font-semibold text-[#c73e73]">2. {SCHOOL_INFO.hrReviewerTitle}ตรวจสอบ &amp; ลงนามออนไลน์</span>
+          <ArrowRight className="w-3.5 h-3.5 text-[#c9b9d9]" />
+          <span className="font-medium text-[#3b2847]">3. ส่งต่อ{SCHOOL_INFO.directorTitle}พิจารณาอนุมัติ</span>
+        </div>
+
+        {lastForwardedInfo && (
+          <div className="rounded-xl border border-[#bfe8d6] bg-[#f4fbf8] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-[#1d8f6e]">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4.5 h-4.5 shrink-0" />
+              <span>
+                ลงนามตรวจสอบใบลา <strong>#{lastForwardedInfo.id}</strong> ({lastForwardedInfo.userName}) และส่งต่อให้{SCHOOL_INFO.directorTitle}พิจารณาอนุมัติเรียบร้อยแล้ว
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {onGoToApproval && (
+                <button
+                  type="button"
+                  onClick={onGoToApproval}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1d8f6e] text-white hover:bg-[#15755a] transition-colors cursor-pointer"
+                >
+                  ติดตามในหน้าพิจารณาอนุมัติ
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setLastForwardedInfo(null)}
+                className="p-1 rounded-lg text-[#1d8f6e] hover:bg-[#dff4ea] cursor-pointer"
+                aria-label="ปิดข้อความ"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* KPI Strip */}
@@ -596,7 +646,7 @@ export const HrReviewView: React.FC<HrReviewViewProps> = ({
                   {/* Automatic Verification Panel */}
                   <div className="lg:col-span-6 rounded-xl border border-[#f2dae5] bg-white p-3.5 space-y-2 text-xs">
                     <div className="font-semibold text-[#3b2847]">
-                      ผลการตรวจสอบเบื้องต้น (ปีงบประมาณ {docFy})
+                      ผลการตรวจสอบเบื้องต้น (ปีงบประมาณ {docFy} · {formatFiscalYearRangeThai(docFy)})
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[#766181]">
