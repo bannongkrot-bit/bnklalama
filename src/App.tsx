@@ -266,8 +266,36 @@ export default function App() {
       const data = (await res.json()) as { ok?: boolean; statusText?: string };
       ok = Boolean(data?.ok);
       statusText = data?.statusText || (res.ok ? 'ส่งแจ้งเตือนแล้ว' : `ส่งไม่สำเร็จ (HTTP ${res.status})`);
-    } catch {
-      statusText = 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์แจ้งเตือน LINE ได้ (โปรดตรวจสอบการรันเซิร์ฟเวอร์)';
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      // Fallback: if proxy fetch fails and webhookUrl is provided, try direct fetch if CORS allows (e.g. webhook.site)
+      if (cfg.webhookUrl) {
+        try {
+          const directRes = await fetch(cfg.webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              event: eventName,
+              message: messageText,
+              school: SCHOOL_INFO.name,
+              timestamp: nowText,
+              text: `[${eventName}]\n${SCHOOL_INFO.name}\n${messageText}\nเวลา: ${nowText}`,
+            }),
+            signal: AbortSignal.timeout(8000),
+          });
+          if (directRes.ok || directRes.status === 200 || directRes.status === 201) {
+            ok = true;
+            statusText = 'ส่งแจ้งเตือนผ่าน Webhook สำเร็จ (โหมดสำรอง)';
+          } else {
+            statusText = `ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์แจ้งเตือน LINE ได้ (${errMsg}) และ Webhook ตอบกลับ HTTP ${directRes.status}`;
+          }
+        } catch (directErr: unknown) {
+          const directErrMsg = directErr instanceof Error ? directErr.message : String(directErr);
+          statusText = `ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์แจ้งเตือน LINE ได้ (${errMsg}) และ Webhook สำรองล้มเหลว (${directErrMsg})`;
+        }
+      } else {
+        statusText = `ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์แจ้งเตือน LINE ได้ (${errMsg})`;
+      }
     }
 
     setAppState((prev) => ({
