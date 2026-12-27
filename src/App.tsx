@@ -230,6 +230,25 @@ export default function App() {
     let ok = false;
     let statusText = 'บันทึกประวัติแล้ว (ยังไม่ได้ตั้งค่าการเชื่อมต่อ LINE)';
 
+    if (!cfg.webhookUrl && !(cfg.token && cfg.to)) {
+      statusText = 'บันทึกประวัติแล้ว (ยังไม่ได้ตั้งค่าการเชื่อมต่อ LINE)';
+      setAppState((prev) => ({
+        ...prev,
+        lineLogs: [
+          {
+            id: `LOG-${Date.now()}`,
+            timestamp: nowText,
+            event: eventName,
+            message: messageText,
+            status: statusText,
+            ok,
+          },
+          ...prev.lineLogs,
+        ].slice(0, 50),
+      }));
+      return { ok, statusText };
+    }
+
     try {
       const res = await fetch('/api/line/send', {
         method: 'POST',
@@ -244,11 +263,41 @@ export default function App() {
           to: cfg.to || undefined,
         }),
       });
-      const data = (await res.json()) as { ok?: boolean; statusText?: string };
-      ok = Boolean(data?.ok);
-      statusText = data?.statusText || (res.ok ? 'ส่งแจ้งเตือนแล้ว' : `ส่งไม่สำเร็จ (HTTP ${res.status})`);
+      if (res.ok) {
+        const data = (await res.json()) as { ok?: boolean; statusText?: string };
+        ok = Boolean(data?.ok);
+        statusText = data?.statusText || 'ส่งแจ้งเตือนแล้ว';
+      } else {
+        throw new Error(`HTTP ${res.status}`);
+      }
     } catch {
-      statusText = 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์แจ้งเตือน LINE ได้ กรุณาลองใหม่อีกครั้ง';
+      if (cfg.webhookUrl) {
+        try {
+          const directRes = await fetch(cfg.webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              event: eventName,
+              message: messageText,
+              to: cfg.to || undefined,
+              school: SCHOOL_INFO.name,
+              timestamp: nowText,
+              text: `[${eventName}]\n${SCHOOL_INFO.name}\n${messageText}\nเวลา: ${nowText}`,
+            }),
+            signal: AbortSignal.timeout(8000),
+          });
+          if (directRes.ok) {
+            ok = true;
+            statusText = 'ส่งแจ้งเตือนผ่าน Webhook สำเร็จ (โหมดสำรอง)';
+          } else {
+            statusText = `Webhook ตอบกลับไม่สำเร็จ (HTTP ${directRes.status})`;
+          }
+        } catch {
+          statusText = 'ไม่สามารถเชื่อมต่อ Webhook URL ได้ (ตรวจสอบลิงก์หรือการอนุญาต CORS)';
+        }
+      } else {
+        statusText = 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์แจ้งเตือน LINE ได้ (โปรดตรวจสอบการรันเซิร์ฟเวอร์)';
+      }
     }
 
     setAppState((prev) => ({
