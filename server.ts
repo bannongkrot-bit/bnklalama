@@ -131,10 +131,31 @@ async function startServer(): Promise<void> {
             text: formattedText,
           }),
           redirect: 'follow',
-          signal: AbortSignal.timeout(10000),
+          signal: AbortSignal.timeout(12000),
         });
 
-        if (upstream.ok) {
+        let responseText = '';
+        try {
+          responseText = await upstream.text();
+        } catch {
+          // Ignore text read error
+        }
+
+        const lowerText = responseText.toLowerCase();
+        if (
+          lowerText.includes('accounts.google.com') ||
+          lowerText.includes('sign in') ||
+          lowerText.includes('เข้าสู่ระบบ')
+        ) {
+          res.json({
+            ok: false,
+            mode: 'webhook',
+            statusText: 'Google Apps Script ติดหน้าล็อกอิน: กรุณาตั้งค่า Deploy เป็น "Who has access: Anyone (ทุกคน)" และ Deploy ใหม่เป็นเวอร์ชันใหม่',
+          });
+          return;
+        }
+
+        if (upstream.ok || upstream.status === 200 || upstream.status === 302) {
           res.json({
             ok: true,
             mode: 'webhook',
@@ -146,14 +167,15 @@ async function startServer(): Promise<void> {
         res.json({
           ok: false,
           mode: 'webhook',
-          statusText: `Webhook ตอบกลับไม่สำเร็จ (HTTP ${upstream.status})`,
+          statusText: `Webhook ตอบกลับไม่สำเร็จ (HTTP ${upstream.status})${responseText ? `: ${responseText.slice(0, 100)}` : ''}`,
         });
         return;
-      } catch {
+      } catch (err: unknown) {
+        const errMsg = err instanceof Error ? err.message : String(err);
         res.json({
           ok: false,
           mode: 'webhook',
-          statusText: 'ไม่สามารถเชื่อมต่อ Webhook URL ได้ กรุณาตรวจสอบลิงก์หรือการตั้งค่า Deploy',
+          statusText: `ไม่สามารถเชื่อมต่อ Webhook URL ได้ (${errMsg.includes('timeout') ? 'หมดเวลาเชื่อมต่อ' : 'ตรวจสอบลิงก์'})`,
         });
         return;
       }
