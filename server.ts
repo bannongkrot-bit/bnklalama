@@ -164,10 +164,21 @@ async function startServer(): Promise<void> {
           return;
         }
 
+        let specificErr = '';
+        if (upstream.status === 404) {
+          specificErr = 'ไม่พบ Webhook URL ปลายทาง (HTTP 404): กรุณาตรวจสอบลิงก์ URL ว่าถูกต้องหรือเปิดใช้งานอยู่หรือไม่';
+        } else if (upstream.status === 401 || upstream.status === 403) {
+          specificErr = `สิทธิ์เข้าถึง Webhook ปลายทางถูกปฏิเสธ (HTTP ${upstream.status})`;
+        } else if (upstream.status >= 500) {
+          specificErr = `เซิร์ฟเวอร์ปลายทาง (Webhook) เกิดข้อผิดพลาดภายใน (HTTP ${upstream.status})`;
+        } else {
+          specificErr = `Webhook ตอบกลับไม่สำเร็จ (HTTP ${upstream.status})${responseText ? `: ${responseText.slice(0, 100)}` : ''}`;
+        }
+
         res.json({
           ok: false,
           mode: 'webhook',
-          statusText: `Webhook ตอบกลับไม่สำเร็จ (HTTP ${upstream.status})${responseText ? `: ${responseText.slice(0, 100)}` : ''}`,
+          statusText: specificErr,
         });
         return;
       } catch (err: unknown) {

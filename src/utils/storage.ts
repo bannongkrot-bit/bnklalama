@@ -38,7 +38,7 @@ export function createInitialAppState(): AppState {
     lineConfig: {
       token: '',
       to: '',
-      webhookUrl: '',
+      webhookUrl: 'https://webhook.site/771dae3b-e5bc-419b-9d0d-5dafff088c1c',
     },
     lineLogs: [],
     schoolBannerUrl: '',
@@ -54,7 +54,9 @@ export function loadAppState(): AppState {
     return {
       users: Array.isArray(parsed.users) && parsed.users.length > 0 ? parsed.users : SEED_USERS,
       leaves: Array.isArray(parsed.leaves) ? parsed.leaves : [],
-      lineConfig: parsed.lineConfig || { token: '', to: '', webhookUrl: '' },
+      lineConfig: parsed.lineConfig?.webhookUrl || parsed.lineConfig?.token
+        ? parsed.lineConfig
+        : { token: '', to: '', webhookUrl: 'https://webhook.site/771dae3b-e5bc-419b-9d0d-5dafff088c1c' },
       lineLogs: Array.isArray(parsed.lineLogs) ? parsed.lineLogs : [],
       schoolBannerUrl: typeof parsed.schoolBannerUrl === 'string' ? parsed.schoolBannerUrl : '',
       schoolLogoUrl: typeof parsed.schoolLogoUrl === 'string' ? parsed.schoolLogoUrl : '',
